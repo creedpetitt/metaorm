@@ -36,10 +36,13 @@ struct EntityMetadata {
     std::array<ColumnMetadata, N> columns{};
 };
 
-consteval bool isNullableMember(std::meta::info member) {
-    auto optionalProperty{
+/*
+ * Check if nullable annotated fields are of type std::optional.
+ */
+consteval bool isNullableMember(const std::meta::info member) {
+    const auto optionalProperty{
         std::meta::substitute(
-            ^^metaorm::detail::isOptional,
+            ^^detail::isOptional,
             {std::meta::type_of(member)}
         )
     };
@@ -55,8 +58,8 @@ consteval bool isNullableMember(std::meta::info member) {
     return optional;
 }
 
-consteval std::string_view columnName(std::meta::info member) {
-    auto annotations{std::meta::annotations_of_with_type(member, ^^column)};
+consteval std::string_view columnName(const std::meta::info member) {
+    const auto annotations{std::meta::annotations_of_with_type(member, ^^column)};
     if (annotations.empty()) {
         return std::meta::identifier_of(member);
     }
@@ -68,7 +71,7 @@ consteval std::string_view columnName(std::meta::info member) {
 
 consteval std::string_view tableName(std::meta::info entity) {
     entity = std::meta::dealias(entity);
-    auto annotations{std::meta::annotations_of_with_type(entity, ^^table)};
+    const auto annotations{std::meta::annotations_of_with_type(entity, ^^table)};
     if (annotations.empty()) {
         return std::meta::identifier_of(entity);
     }
@@ -79,8 +82,8 @@ consteval std::string_view tableName(std::meta::info entity) {
     return std::meta::extract<table>(annotations[0]).name;
 }
 
-consteval std::optional<std::size_t> columnMaxLength(std::meta::info member) {
-    auto annotations{std::meta::annotations_of_with_type(member, ^^maxLength)};
+consteval std::optional<std::size_t> columnMaxLength(const std::meta::info member) {
+    const auto annotations{std::meta::annotations_of_with_type(member, ^^maxLength)};
     if (annotations.empty()) {
         return std::nullopt;
     }
@@ -90,7 +93,18 @@ consteval std::optional<std::size_t> columnMaxLength(std::meta::info member) {
     return std::meta::extract<maxLength>(annotations[0]).value;
 }
 
-consteval ColumnMetadata makeColumnMetadata(std::meta::info member) {
+template<std::size_t N>
+consteval void validateUniqueColumnNames(const EntityMetadata<N>& metadata) {
+    for (std::size_t i{}; i < N; ++i) {
+        for (std::size_t j{}; j < i; ++j) {
+            if (metadata.columns[i].name == metadata.columns[j].name) {
+                throw "Mapped column names must be unique";
+            }
+        }
+    }
+}
+
+consteval ColumnMetadata makeColumnMetadata(const std::meta::info member) {
     return ColumnMetadata{
         .name = columnName(member),
         .member = member,
@@ -118,7 +132,7 @@ template<typename T>
 consteval auto createMetadata() {
     using Type = std::remove_cvref_t<T>;
     constexpr std::size_t N{mappedColumnCount<Type>()};
-    auto fields{members<Type>()};
+    const auto fields{members<Type>()};
 
     std::array<ColumnMetadata, N> columns{};
     if constexpr (N > 0) {
@@ -131,10 +145,20 @@ consteval auto createMetadata() {
         }
     }
 
-    return EntityMetadata<N>{
+    EntityMetadata<N> metadata{
         .tableName = tableName(^^Type),
         .columns = columns
     };
+
+    validateUniqueColumnNames(metadata);
+    return metadata;
 }
+
+namespace detail {
+
+template<typename T>
+inline constexpr auto metadataFor{createMetadata<T>()};
+
+} // namespace detail
 
 } //namespace metaorm

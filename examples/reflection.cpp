@@ -3,24 +3,23 @@
 #include <iostream>
 #include <string>
 
-
 /*
  * This is a simple example of using the metaorm library to reflect on a struct.
- * This is for testing one, and will be deleted when the lib is stable. 
  */
 
-
+namespace {
 struct User {
     int id;
     std::string name;
     double balance;
 };
+}  // namespace
 
 int main() {
-    User user{1, "Pegasus", 250.50};
+    User user{.id = 1, .name = "Pegasus", .balance = 250.50};
 
     metaorm::forEachField(user,
-        [](std::string_view name, const auto& value) {
+        [](const std::string_view name, const auto& value) {
             std::cout << name << ": " << value << '\n';
         }
     );

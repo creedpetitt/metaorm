@@ -3,12 +3,11 @@
 #include <metaorm/detail/optional.hpp>
 
 #include <limits>
-#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <type_traits>
 
-namespace metaorm::sql::postgres {
+namespace metaorm::sql::postgres::detail {
 
 enum class pSqlType {
     SmallInt,
@@ -17,7 +16,8 @@ enum class pSqlType {
     DoublePrecision,
     Text,
     Boolean,
-    Real
+    Real,
+    Null
 };
 
 // This function maps C++ types to PostgreSQL types.
@@ -26,9 +26,9 @@ consteval pSqlType getSqlType() {
     using Type = std::remove_cvref_t<T>;
 
     if constexpr (metaorm::detail::isOptional<Type>) {
-        using Value = typename Type::value_type;
-        static_assert(!metaorm::detail::isOptional<Value>, "Nested optional types are not supported");
-        static_assert(!std::is_reference_v<Value>, "Optional references are not supported");
+        using Value = Type::value_type;
+        static_assert(!metaorm::detail::isOptional<Value>, "Nested optional types not supported");
+        static_assert(!std::is_reference_v<Value>, "Optional references not supported");
         return getSqlType<Value>();
     } else if constexpr (std::is_same_v<Type, bool>) {
         return pSqlType::Boolean;
@@ -53,9 +53,10 @@ consteval pSqlType getSqlType() {
     } else {
         static_assert(!sizeof(Type*), "Unsupported C++ type for PostgreSQL mapping");
     }
+    return pSqlType::Null;
 }
 
-constexpr std::string_view sqlTypeName(pSqlType type) {
+constexpr std::string_view sqlTypeName(const pSqlType type) {
     switch (type) {
         case pSqlType::SmallInt:
             return "SMALLINT";
@@ -71,8 +72,9 @@ constexpr std::string_view sqlTypeName(pSqlType type) {
             return "BOOLEAN";
         case pSqlType::Real:
             return "REAL";
+        default:
+            return "NULL";
     }
-    throw std::invalid_argument{"Invalid PostgreSQL type"};
 }
 
-} // namespace metaorm::sql::postgres
+} // namespace metaorm::sql::postgres:detail

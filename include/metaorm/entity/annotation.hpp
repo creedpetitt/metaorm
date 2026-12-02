@@ -23,7 +23,7 @@ inline constexpr ignored ignore{};
 struct maxLength {
     std::size_t value{};
 
-    consteval explicit maxLength(std::size_t limit) : value{limit} {
+    consteval explicit maxLength(const std::size_t limit) : value{limit} {
         if (limit == 0) {
             throw "A maximum length must be positive";
         }
@@ -60,7 +60,7 @@ struct table {
 };
 
 template<typename Annotation>
-consteval bool hasAnnotation(std::meta::info member) {
+consteval bool hasAnnotation(const std::meta::info member) {
     return !std::meta::annotations_of_with_type(
         member,
         ^^Annotation
