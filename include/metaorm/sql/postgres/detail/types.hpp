@@ -1,8 +1,7 @@
 #pragma once
 
-#include <metaorm/detail/optional.hpp>
-
 #include <limits>
+#include <metaorm/entity/optional.hpp>
 #include <string>
 #include <string_view>
 #include <type_traits>
@@ -25,9 +24,9 @@ template<typename T>
 consteval pSqlType getSqlType() {
     using Type = std::remove_cvref_t<T>;
 
-    if constexpr (metaorm::detail::isOptional<Type>) {
+    if constexpr (metaorm::isOptional<Type>) {
         using Value = Type::value_type;
-        static_assert(!metaorm::detail::isOptional<Value>, "Nested optional types not supported");
+        static_assert(!metaorm::isOptional<Value>, "Nested optional types not supported");
         static_assert(!std::is_reference_v<Value>, "Optional references not supported");
         return getSqlType<Value>();
     } else if constexpr (std::is_same_v<Type, bool>) {
