@@ -8,13 +8,47 @@
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Debug",
         "CMAKE_CXX_COMPILER": "g++-16",
-        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON"
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
+        "METAORM_ENABLE_POSTGRES": "OFF",
+        "METAORM_ENABLE_SQLITE3": "OFF"
       }
     },
     {
       "name": "release",
       "inherits": "debug",
       "binaryDir": "${sourceDir}/build/release",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release"
+      }
+    },
+    {
+      "name": "postgres-debug",
+      "inherits": "debug",
+      "binaryDir": "${sourceDir}/build/postgres-debug",
+      "cacheVariables": {
+        "METAORM_ENABLE_POSTGRES": "ON"
+      }
+    },
+    {
+      "name": "postgres-release",
+      "inherits": "postgres-debug",
+      "binaryDir": "${sourceDir}/build/postgres-release",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release"
+      }
+    },
+    {
+      "name": "sqlite3-debug",
+      "inherits": "debug",
+      "binaryDir": "${sourceDir}/build/sqlite3-debug",
+      "cacheVariables": {
+        "METAORM_ENABLE_SQLITE3": "ON"
+      }
+    },
+    {
+      "name": "sqlite3-release",
+      "inherits": "sqlite3-debug",
+      "binaryDir": "${sourceDir}/build/sqlite3-release",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release"
       }
