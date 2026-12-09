@@ -1,13 +1,12 @@
-#pragma once 
+#pragma once
 
-#include "reflection.hpp"
-#include "annotation.hpp"
-
-#include <metaorm/detail/optional.hpp>
+#include <metaorm/entity/annotation.hpp>
+#include <metaorm/entity/optional.hpp>
+#include <metaorm/entity/reflection.hpp>
 
 #include <array>
-#include <meta>
 #include <cstddef>
+#include <meta>
 #include <optional>
 #include <string_view>
 #include <type_traits>
@@ -42,7 +41,7 @@ struct EntityMetadata {
 consteval bool isNullableMember(const std::meta::info member) {
     const auto optionalProperty{
         std::meta::substitute(
-            ^^detail::isOptional,
+            ^^isOptional,
             {std::meta::type_of(member)}
         )
     };
