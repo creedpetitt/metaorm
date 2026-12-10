@@ -1,39 +1,41 @@
 #pragma once
 
-#include <metaorm/sql/postgres/detail/command.hpp>
-#include <metaorm/sql/postgres/detail/common.hpp>
-#include <metaorm/sql/postgres/detail/validate.hpp>
+#include <metaorm/driver/dialect.hpp>
+#include <metaorm/entity/metadata.hpp>
+#include <metaorm/sql/command.hpp>
+#include <metaorm/sql/detail/common.hpp>
+#include <metaorm/sql/detail/validate.hpp>
 #include <string>
 #include <string_view>
 #include <type_traits>
 
-namespace metaorm::sql::postgres {
+namespace metaorm::sql {
 
 namespace detail {
 
-template<typename Table>
+template<Dialect D, typename Table>
 consteval std::string_view removeSql() {
     constexpr auto metadata{validatedMetadata<Table>()};
 
     std::string sql{"DELETE FROM "};
     appendIdentifier(sql, metadata.tableName);
-    appendWherePk(sql, metadata, 1);
+    appendWherePk<D>(sql, metadata, 1);
     sql += ';';
     return std::define_static_string(sql);
 }
 
-template<typename Table>
+template<Dialect D, typename Table>
 inline constexpr std::string_view removeSqlFor{
-    removeSql<std::remove_cvref_t<Table>>()};
+    removeSql<D, std::remove_cvref_t<Table>>()};
 
 } // namespace detail
 
-template<typename Table>
+template<Dialect D, typename Table>
 Command remove(const Table& entity) {
     using Type = std::remove_cvref_t<Table>;
 
     Command cmd{
-        .sql = detail::removeSqlFor<Type>,
+        .sql = detail::removeSqlFor<D, Type>,
         .parameters = {}
     };
 
@@ -41,12 +43,12 @@ Command remove(const Table& entity) {
     return cmd;
 }
 
-template<typename Table, typename... Pks>
+template<Dialect D, typename Table, typename... Pks>
 Command removeByPk(const Pks&... pks) {
     return Command{
-        .sql = detail::removeSqlFor<Table>,
+        .sql = detail::removeSqlFor<D, Table>,
         .parameters = detail::packPkParameters<Table>(pks...)
     };
 }
 
-} // namespace metaorm::sql::postgres
+} // namespace metaorm::sql

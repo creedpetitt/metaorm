@@ -2,17 +2,18 @@
 
 #include <cstddef>
 #include <meta>
+#include <metaorm/driver/dialect.hpp>
 #include <metaorm/entity/metadata.hpp>
 #include <metaorm/mapping/parameter.hpp>
-#include <metaorm/sql/postgres/detail/command.hpp>
-#include <metaorm/sql/postgres/detail/common.hpp>
-#include <metaorm/sql/postgres/detail/validate.hpp>
+#include <metaorm/sql/command.hpp>
+#include <metaorm/sql/detail/common.hpp>
+#include <metaorm/sql/detail/validate.hpp>
 #include <ranges>
 #include <string>
 #include <string_view>
 #include <type_traits>
 
-namespace metaorm::sql::postgres {
+namespace metaorm::sql {
 
 namespace detail {
 
@@ -21,19 +22,19 @@ constexpr void appendToInsertInto(std::string& sql, const std::string_view table
     appendIdentifier(sql, tableName);
 }
 
+template<Dialect D>
 constexpr void appendValues(std::string& sql, const std::size_t parameterCount) {
     sql += " VALUES (";
     for (std::size_t i{}; i < parameterCount; ++i) {
         if (i > 0) {
             sql += ", ";
         }
-        sql += '$';
-        appendDecimal(sql, i + 1);
+        appendPlaceholder<D>(sql, i + 1);
     }
     sql += ')';
 }
 
-template<typename Table>
+template<Dialect D, typename Table>
 consteval std::string_view insertSql() {
     constexpr auto metadata{validatedMetadata<Table>()};
 
@@ -58,24 +59,25 @@ consteval std::string_view insertSql() {
         sql += " DEFAULT VALUES";
     } else {
         sql += ')';
-        appendValues(sql, paramCount);
+        appendValues<D>(sql, paramCount);
     }
     sql += ';';
 
     return std::define_static_string(sql);
 }
 
-template<typename Table>
-inline constexpr std::string_view insertSqlFor{insertSql<std::remove_cvref_t<Table>>()};
+template<Dialect D, typename Table>
+inline constexpr std::string_view insertSqlFor{
+    insertSql<D, std::remove_cvref_t<Table>>()};
 
 } // namespace detail
 
-template<typename Table>
+template<Dialect D, typename Table>
 Command insert(const Table& entity) {
     using Type = std::remove_cvref_t<Table>;
 
     Command cmd{
-        .sql = detail::insertSqlFor<Type>,
+        .sql = detail::insertSqlFor<D, Type>,
         .parameters = {}
     };
 
@@ -92,4 +94,4 @@ Command insert(const Table& entity) {
     return cmd;
 }
 
-} // namespace metaorm::sql::postgres
+} // namespace metaorm::sql
