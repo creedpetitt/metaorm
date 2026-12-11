@@ -18,7 +18,7 @@ consteval std::string_view removeSql() {
     constexpr auto metadata{validatedMetadata<Table>()};
 
     std::string sql{"DELETE FROM "};
-    appendIdentifier(sql, metadata.tableName);
+    appendIdentifier<D>(sql, metadata.tableName);
     appendWherePk<D>(sql, metadata, 1);
     sql += ';';
     return std::define_static_string(sql);

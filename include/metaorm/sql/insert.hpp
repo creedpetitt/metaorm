@@ -17,9 +17,10 @@ namespace metaorm::sql {
 
 namespace detail {
 
+template<Dialect D>
 constexpr void appendToInsertInto(std::string& sql, const std::string_view tableName) {
     sql += "INSERT INTO ";
-    appendIdentifier(sql, tableName);
+    appendIdentifier<D>(sql, tableName);
 }
 
 template<Dialect D>
@@ -39,7 +40,7 @@ consteval std::string_view insertSql() {
     constexpr auto metadata{validatedMetadata<Table>()};
 
     std::string sql{};
-    appendToInsertInto(sql, metadata.tableName);
+    appendToInsertInto<D>(sql, metadata.tableName);
 
     std::size_t paramCount{};
     for (const auto& column : metadata.columns) {
@@ -51,12 +52,16 @@ consteval std::string_view insertSql() {
         } else {
             sql += ", ";
         }
-        appendIdentifier(sql, column.name);
+        appendIdentifier<D>(sql, column.name);
         ++paramCount;
     }
 
     if (paramCount == 0) {
-        sql += " DEFAULT VALUES";
+        if constexpr (D == Dialect::MySql) {
+            sql += " () VALUES ()";
+        } else {
+            sql += " DEFAULT VALUES";
+        }
     } else {
         sql += ')';
         appendValues<D>(sql, paramCount);

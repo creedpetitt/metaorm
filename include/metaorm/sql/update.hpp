@@ -22,7 +22,7 @@ consteval std::string_view updateSql() {
     constexpr auto metadata{validatedMetadata<Table>()};
 
     std::string sql{"UPDATE "};
-    appendIdentifier(sql, metadata.tableName);
+    appendIdentifier<D>(sql, metadata.tableName);
     sql += " SET ";
 
     std::size_t setCount{};
@@ -33,7 +33,7 @@ consteval std::string_view updateSql() {
         if (setCount > 0) {
             sql += ", ";
         }
-        appendIdentifier(sql, column.name);
+        appendIdentifier<D>(sql, column.name);
         sql += " = ";
         appendPlaceholder<D>(sql, ++setCount);
     }

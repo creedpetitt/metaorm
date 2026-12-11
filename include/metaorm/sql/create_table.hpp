@@ -7,6 +7,7 @@
 #include <metaorm/entity/metadata.hpp>
 #include <metaorm/sql/detail/common.hpp>
 #include <metaorm/sql/detail/validate.hpp>
+#include <metaorm/sql/mysql/detail/types.hpp>
 #include <metaorm/sql/postgres/detail/types.hpp>
 #include <metaorm/sql/sqlite/detail/types.hpp>
 #include <ranges>
@@ -23,6 +24,10 @@ constexpr void validateDialectIdentifier(const std::string_view name) {
     if constexpr (D == Dialect::Postgres) {
         if (name.empty() || name.size() > 63 || name.find('\0') != std::string_view::npos) {
             throw "PostgreSQL identifiers must contain 1 to 63 bytes and no null characters";
+        }
+    } else if constexpr (D == Dialect::MySql) {
+        if (name.empty() || name.size() > 64 || name.find('\0') != std::string_view::npos) {
+            throw "MySQL identifiers must contain 1 to 64 bytes and no null characters";
         }
     }
 }
@@ -53,6 +58,32 @@ consteval void validateDialectColumn(const ColumnMetadata& column, const std::si
                 throw "Identity columns require a matching 16, 32, or 64-bit signed integer range";
             }
         }
+    } else if constexpr (D == Dialect::MySql) {
+        constexpr auto type{mysql::detail::getSqlType<Field>()};
+
+        if (column.maxLength.has_value()) {
+            if (type != mysql::detail::MySqlType::Text) {
+                throw "Maximum length is only supported for string columns";
+            }
+            if (column.maxLength == 0 || column.maxLength > 65'535) {
+                throw "MySQL VARCHAR length must be between 1 and 65535";
+            }
+        }
+
+        if (column.isPK && type == mysql::detail::MySqlType::Text && !column.maxLength.has_value()) {
+            throw "MySQL TEXT primary key columns require a maxLength";
+        }
+
+        if (column.isGenerated) {
+            using mysql::detail::MySqlType;
+            if (!column.isPK || pkCount != 1) {
+                throw "MySQL AUTO_INCREMENT columns must be a single primary key";
+            }
+            if (type != MySqlType::TinyInt && type != MySqlType::SmallInt &&
+                type != MySqlType::Int && type != MySqlType::BigInt) {
+                throw "Identity columns require a supported signed integer type";
+            }
+        }
     } else {
         constexpr auto type{sqlite::detail::getSqlType<Field>()};
 
@@ -77,13 +108,14 @@ consteval void validateDialectColumn(const ColumnMetadata& column, const std::si
     }
 }
 
+template<Dialect D>
 constexpr void appendTableHeader(
     std::string& sql, const std::string_view name, const CreateTableOptions options) {
     sql += "CREATE TABLE ";
     if (options.ifNotExists) {
         sql += "IF NOT EXISTS ";
     }
-    appendIdentifier(sql, name);
+    appendIdentifier<D>(sql, name);
     sql += " (\n";
 }
 
@@ -94,7 +126,7 @@ consteval void appendDialectColumn(
         sql += ",\n";
     }
     sql += "    ";
-    appendIdentifier(sql, column.name);
+    appendIdentifier<D>(sql, column.name);
     sql += ' ';
 
     if constexpr (D == Dialect::Postgres) {
@@ -108,6 +140,20 @@ consteval void appendDialectColumn(
         }
         if (column.isGenerated) {
             sql += " GENERATED ALWAYS AS IDENTITY";
+        } else if (!column.isNullable) {
+            sql += " NOT NULL";
+        }
+    } else if constexpr (D == Dialect::MySql) {
+        constexpr auto type{mysql::detail::getSqlType<Field>()};
+        if (column.maxLength.has_value()) {
+            sql += "VARCHAR(";
+            appendDecimal(sql, *column.maxLength);
+            sql += ')';
+        } else {
+            sql += mysql::detail::sqlTypeName(type);
+        }
+        if (column.isGenerated) {
+            sql += " NOT NULL AUTO_INCREMENT";
         } else if (!column.isNullable) {
             sql += " NOT NULL";
         }
@@ -140,7 +186,7 @@ consteval void appendPrimaryKey(std::string& sql, const EntityMetadata<N>& metad
         } else {
             sql += ", ";
         }
-        appendIdentifier(sql, column.name);
+        appendIdentifier<D>(sql, column.name);
     }
     if (!first) {
         sql += ')';
@@ -159,7 +205,7 @@ consteval std::string_view createTable(CreateTableOptions options = {}) {
     constexpr std::size_t pkCount{detail::countPrimaryKeys(metadata)};
 
     std::string sql{};
-    detail::appendTableHeader(sql, metadata.tableName, options);
+    detail::appendTableHeader<D>(sql, metadata.tableName, options);
 
     template for (constexpr auto columnIndex :
                   std::views::iota(std::size_t{}, metadata.columns.size())) {

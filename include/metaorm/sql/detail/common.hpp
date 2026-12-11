@@ -20,21 +20,23 @@ struct CreateTableOptions {
 namespace detail {
 
 /*
- Append a table or column name in SQL double quotes, e.g. users becomes "users".
- If the name itself contains a double quote, write it twice.
+ Append a table or column name in dialect identifier quotes, e.g. "users" or `users`.
+ If the name itself contains the quote character, write it twice.
 */
+template<Dialect D>
 constexpr void appendIdentifier(std::string& sql, const std::string_view name) {
     if (name.empty() || name.find('\0') != std::string_view::npos) {
         throw "SQL identifiers must be non-empty and contain no null characters";
     }
-    sql += '"';
+    constexpr char quote{D == Dialect::MySql ? '`' : '"'};
+    sql += quote;
     for (const char character : name) {
-        if (character == '"') {
-            sql += '"';
+        if (character == quote) {
+            sql += quote;
         }
         sql += character;
     }
-    sql += '"';
+    sql += quote;
 }
 
 constexpr void appendDecimal(std::string& sql, const std::size_t value) {
@@ -85,7 +87,7 @@ constexpr void appendWherePk(
         }
         sql += first ? " WHERE " : " AND ";
         first = false;
-        appendIdentifier(sql, column.name);
+        appendIdentifier<D>(sql, column.name);
         sql += " = ";
         appendPlaceholder<D>(sql, paramIndex++);
     }

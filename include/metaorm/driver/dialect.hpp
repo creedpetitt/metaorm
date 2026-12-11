@@ -7,7 +7,8 @@ namespace metaorm {
  */
 enum class Dialect {
     Postgres,
-    Sqlite
+    Sqlite,
+    MySql
 };
 
 } // namespace metaorm
