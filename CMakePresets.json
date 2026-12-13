@@ -10,7 +10,8 @@
         "CMAKE_CXX_COMPILER": "g++-16",
         "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
         "METAORM_ENABLE_POSTGRES": "OFF",
-        "METAORM_ENABLE_SQLITE3": "OFF"
+        "METAORM_ENABLE_SQLITE3": "OFF",
+        "METAORM_ENABLE_MYSQL": "OFF"
       }
     },
     {
@@ -49,6 +50,22 @@
       "name": "sqlite3-release",
       "inherits": "sqlite3-debug",
       "binaryDir": "${sourceDir}/build/sqlite3-release",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release"
+      }
+    },
+    {
+      "name": "mysql-debug",
+      "inherits": "debug",
+      "binaryDir": "${sourceDir}/build/mysql-debug",
+      "cacheVariables": {
+        "METAORM_ENABLE_MYSQL": "ON"
+      }
+    },
+    {
+      "name": "mysql-release",
+      "inherits": "mysql-debug",
+      "binaryDir": "${sourceDir}/build/mysql-release",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release"
       }

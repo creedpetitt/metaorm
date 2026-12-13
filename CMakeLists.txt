@@ -5,6 +5,7 @@ project(metaorm LANGUAGES CXX)
 option(METAORM_BUILD_TESTS "Build MetaORM tests" ${PROJECT_IS_TOP_LEVEL})
 option(METAORM_ENABLE_POSTGRES "Enable PostgreSQL backend using libpq" OFF)
 option(METAORM_ENABLE_SQLITE3 "Enable SQLite3 backend using sqlite3" OFF)
+option(METAORM_ENABLE_MYSQL "Enable MySql backend using libmysqlclient" OFF)
 
 add_library(metaorm
     src/database.cpp
@@ -39,10 +40,26 @@ if(METAORM_ENABLE_SQLITE3)
     find_package(SQLite3 REQUIRED)
     target_sources(metaorm PRIVATE
         src/sqlite3/sqlite_connection.cpp
-        src/sqlite3/sqlite_result.cpp
     )
     target_link_libraries(metaorm PRIVATE SQLite3::SQLite3)
     target_compile_definitions(metaorm PRIVATE METAORM_HAS_SQLITE3=1)
+endif()
+
+if(METAORM_ENABLE_MYSQL)
+    find_package(unofficial-libmysql CONFIG QUIET)
+    if(TARGET unofficial::libmysql::libmysql)
+        set(METAORM_MYSQL_TARGET unofficial::libmysql::libmysql)
+    else()
+        find_package(PkgConfig REQUIRED)
+        pkg_check_modules(MySQL REQUIRED IMPORTED_TARGET mysqlclient)
+        set(METAORM_MYSQL_TARGET PkgConfig::MySQL)
+    endif()
+
+    target_sources(metaorm PRIVATE
+        src/mysql/mysql_connection.cpp
+    )
+    target_link_libraries(metaorm PRIVATE ${METAORM_MYSQL_TARGET})
+    target_compile_definitions(metaorm PRIVATE METAORM_HAS_MYSQL=1)
 endif()
 
 if(METAORM_BUILD_TESTS)
